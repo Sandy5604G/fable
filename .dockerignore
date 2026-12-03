@@ -7,8 +7,8 @@ __pycache__
 *.pyc
 *.pyo
 *.egg-info
-build
-dist
+/build
+/dist
 frontend/node_modules
 cache
 data

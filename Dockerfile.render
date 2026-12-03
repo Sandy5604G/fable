@@ -1,0 +1,23 @@
+FROM python:3.11-slim
+
+ENV PYTHONUNBUFFERED=1 \
+    FABLE_DEPLOYMENT=container \
+    FABLE_HOST=0.0.0.0 \
+    FABLE_ALLOW_DOWNLOAD=0 \
+    OMP_NUM_THREADS=1 \
+    MKL_NUM_THREADS=1 \
+    OPENBLAS_NUM_THREADS=1
+
+WORKDIR /app
+
+COPY pyproject.toml requirements.txt ./
+RUN pip install --no-cache-dir --upgrade pip \
+    && pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu \
+    && pip install --no-cache-dir fastapi uvicorn pydantic psutil
+
+COPY . .
+RUN pip install --no-cache-dir --no-deps -e . \
+    && mkdir -p /app/cache /app/data /app/reports
+
+EXPOSE 10000
+CMD ["sh", "-c", "FABLE_PORT=${PORT:-10000} python server.py"]

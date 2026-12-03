@@ -83,7 +83,36 @@ If you want a quick live demo without card/phone verification:
 
 ---
 
-## Option 3: Docker / RunPod / Hugging Face Spaces
+## Option 3: Render Free Web Service (24/7 CPU Tier, Zero Credit Card)
+
+Render hosts Docker web services on its Free tier (`750 hrs/month`, `512 MB RAM`, auto-sleeps after 15 min idle, auto-wakes on visit) with no credit card required. It runs FABLE in `cpu_reference` mode (dashboard, FX/AST capture, memory analysis, history, predictions, research, and impact pages work; Triton GPU kernels report unavailable, and `FABLE_ALLOW_DOWNLOAD=0` prevents loading large LLM weights inside 512 MB RAM).
+
+1. Connect your GitHub repo (`Sandy5604G/fable`) on **dashboard.render.com** → **New + → Blueprint** (or **Web Service**).
+2. Render automatically reads `render.yaml` and builds `Dockerfile.render` (CPU-only PyTorch + FastAPI + `frontend/dist`).
+3. Once deployed, Render gives you a permanent HTTPS link like `https://fable-xxxx.onrender.com` (works 24/7 on laptop and mobile).
+
+---
+
+## Option 4: Hugging Face Spaces (Requires PRO for Docker/Gradio)
+
+Hugging Face Spaces provides a free 24/7 CPU Basic Docker Space (`2 vCPU, 16 GB RAM`) with no credit card required. It runs FABLE in `cpu_reference` mode (dashboard, FX/AST capture, memory analysis, history, predictions, research, and impact pages all work; Triton GPU kernels report unavailable).
+
+1. Install the Hugging Face CLI and log in (create a **Write** access token at https://huggingface.co/settings/tokens):
+   ```powershell
+   python -m pip install huggingface_hub
+   python -m huggingface_hub.commands.huggingface_cli login
+   ```
+2. Deploy directly using the helper script (stages `Dockerfile.hf` as `Dockerfile`, adds Space YAML metadata, and uploads):
+   ```powershell
+   python scripts/deploy_hf_space.py --repo-id YOUR_HF_USERNAME/fable
+   ```
+3. Open your live Space URL:
+   - `https://huggingface.co/spaces/YOUR_HF_USERNAME/fable`
+   - Direct app URL: `https://YOUR_HF_USERNAME-fable.hf.space`
+
+---
+
+## Option 4: Docker / RunPod (CUDA)
 
 A production CUDA `Dockerfile` and `.dockerignore` are included at the repo root:
 ```bash

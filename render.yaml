@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: fable
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile.render
+    dockerContext: .
+    healthCheckPath: /api/health
+    envVars:
+      - key: FABLE_DEPLOYMENT
+        value: container
+      - key: FABLE_HOST
+        value: 0.0.0.0
+      - key: FABLE_ALLOW_DOWNLOAD
+        value: "0"
+      - key: OMP_NUM_THREADS
+        value: "1"

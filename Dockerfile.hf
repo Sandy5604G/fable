@@ -1,0 +1,32 @@
+FROM python:3.11-slim
+
+RUN useradd -m -u 1000 user
+
+ENV PYTHONUNBUFFERED=1 \
+    HOME=/home/user \
+    PATH=/home/user/.local/bin:$PATH \
+    FABLE_DEPLOYMENT=container \
+    FABLE_HOST=0.0.0.0 \
+    FABLE_PORT=7860 \
+    FABLE_CACHE_DIR=/app/cache \
+    FABLE_DATA_DIR=/app/data \
+    FABLE_REPORTS_DIR=/app/reports \
+    HF_HOME=/home/user/.cache/huggingface
+
+WORKDIR /app
+
+COPY --chown=user pyproject.toml requirements.txt ./
+RUN pip install --no-cache-dir --upgrade pip \
+    && pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu \
+    && pip install --no-cache-dir \
+        fastapi uvicorn pydantic psutil transformers accelerate
+
+COPY --chown=user . .
+RUN pip install --no-cache-dir --no-deps -e . \
+    && mkdir -p /app/cache /app/data /app/reports \
+    && chown -R user:user /app
+
+USER user
+
+EXPOSE 7860
+CMD ["python", "server.py"]
