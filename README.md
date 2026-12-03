@@ -32,14 +32,15 @@ findings; see [docs/RESEARCHER_GUIDE.md](docs/RESEARCHER_GUIDE.md).
 
 1. [Architecture](#architecture)
 2. [Quick start](#quick-start)
-3. [Dashboard](#dashboard)
-4. [Hardware intelligence and execution plans](#hardware-intelligence-and-execution-plans)
-5. [Endpoints](#endpoints)
-6. [CLI and SDK](#cli-and-sdk)
-7. [Tests](#tests)
-8. [Documentation](#documentation)
-9. [Compatibility status](#compatibility-status)
-10. [License](#license)
+3. [Live deployments & cloud hosting](#live-deployments--cloud-hosting)
+4. [Dashboard](#dashboard)
+5. [Hardware intelligence and execution plans](#hardware-intelligence-and-execution-plans)
+6. [Endpoints](#endpoints)
+7. [CLI and SDK](#cli-and-sdk)
+8. [Tests](#tests)
+9. [Documentation](#documentation)
+10. [Compatibility status](#compatibility-status)
+11. [License](#license)
 
 ---
 
@@ -112,6 +113,21 @@ python -m fable.cli info                      # hardware and environment report
 curl http://127.0.0.1:8000/api/v1/system/hardware
 curl http://127.0.0.1:8000/api/v1/system/capabilities
 ```
+
+---
+
+## Live deployments & cloud hosting
+
+Because no cloud host currently offers a permanent 24/7 NVIDIA GPU completely free without a payment card on file, this repository pairs an always-on CPU deployment with an on-demand cloud GPU notebook:
+
+| Target | Link | Mode | Notes |
+| --- | --- | --- | --- |
+| **Render Free (24/7 Always-On)** | `https://fable-dhze.onrender.com` | `cpu_reference` | Built via `Dockerfile.render` + `render.yaml`; works 24/7 with zero credit card (sleeps after 15 min idle, ~1 min cold wake). Dashboard, FX/AST capture, memory/traffic analysis, history, predictions, research, and impact explorer work; CUDA/Triton report unavailable. |
+| **Google Colab + ngrok (Cloud GPU)** | [Open Colab Notebook](https://colab.research.google.com/drive/1p-rQEOWe78RqD5ayN9__qYi6sQ2nExUo) | `triton_cuda` (`Tesla T4`) | Runs live CUDA + Triton on Google Colab's free T4 GPU and exposes a public HTTPS link via ngrok while the Colab session is running. |
+| **Modal (`modal_app.py`)** | Self-deployed (`modal deploy modal_app.py`) | `triton_cuda` (`T4` / `L4` / `A10G`) | `$0/mo` Starter plan (`$30/mo` free credits, scale-to-zero auto-wake); requires a payment method on file. |
+| **CUDA Docker (`Dockerfile`)** | Self-hosted / RunPod | `triton_cuda` | Production CUDA image for any NVIDIA GPU host. |
+
+See [docs/DEPLOY_CLOUD.md](docs/DEPLOY_CLOUD.md) for step-by-step instructions for Render, Colab + ngrok, Modal, Hugging Face Spaces (PRO), and CUDA Docker.
 
 ---
 
@@ -286,6 +302,7 @@ invalidates tuning results.
 | [docs/NVIDIA_SETUP.md](docs/NVIDIA_SETUP.md) | CUDA environment setup and verification |
 | [docs/CONTAINER.md](docs/CONTAINER.md) | Docker and Kubernetes recipes |
 | [docs/REMOTE_DEPLOYMENT.md](docs/REMOTE_DEPLOYMENT.md) | Remote backend, API usage, security |
+| [docs/DEPLOY_CLOUD.md](docs/DEPLOY_CLOUD.md) | Free cloud hosting: Render 24/7 CPU, Google Colab T4 + ngrok, Modal, CUDA Docker |
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Error codes, diagnostics, common failures |
 | [docs/BENCHMARK_METHODOLOGY.md](docs/BENCHMARK_METHODOLOGY.md) | Timing method, statistics, correctness gating, cache validity |
 
