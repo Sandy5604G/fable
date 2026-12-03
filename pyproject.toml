@@ -1,0 +1,45 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fable-kernel-toolkit"
+version = "3.0.0"
+description = "Hardware-aware PyTorch fusion, Triton autotuning and research records for transformer MLPs"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "FABLE Project Contributors" }]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+# Core install supports history, explanation, prediction, research, impact,
+# export/import and `fable doctor` on machines without a GPU. Kernel execution
+# needs the `gpu` extra; the model chat feature needs the `ui` extra.
+dependencies = [
+    "torch>=2.0",
+    "fastapi>=0.100",
+    "uvicorn>=0.20",
+    "pydantic>=2.0",
+]
+
+[project.optional-dependencies]
+gpu = ["triton>=3.0"]
+ui = ["transformers>=4.40"]
+dev = ["httpx>=0.27", "pytest>=8"]
+all = ["triton>=3.0", "transformers>=4.40"]
+
+[project.scripts]
+fable = "fable.cli:main"
+
+[project.urls]
+Documentation = "https://github.com/fable-project/fable#readme"
+
+[tool.setuptools]
+py-modules = ["server"]
+
+[tool.setuptools.packages.find]
+include = ["fable*"]

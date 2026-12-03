@@ -1,0 +1,6 @@
+{
+    "iterations": 10,
+    "block_size": 128,
+    "learning_rate": 1e-5,
+    "group_size": 8
+}

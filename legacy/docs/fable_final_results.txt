@@ -1,0 +1,32 @@
+FABLE FINAL RESULTS
+==================================================
+Matrix: 1024x1024
+Triton Baseline: 0.6066 ms
+forward: 0.6739 ms
+forward_complex: 1.3677 ms
+forward_massive: 2.6994 ms
+
+Code:
+
+def forward(x, w):
+    y = torch.matmul(x, w)
+    y = torch.nn.functional.gelu(y)
+    return y
+
+def forward_complex(x, w):
+    y = torch.matmul(x, w)
+    y = F.gelu(y)
+    y = torch.matmul(y, w.T)
+    y = F.softmax(y, dim=-1)
+    return y
+
+def forward_massive(x, w1, w2, w3, w4):
+    y = torch.matmul(x, w1)
+    y = F.gelu(y)
+    y = torch.matmul(y, w2)
+    y = F.softmax(y, dim=-1)
+    y = torch.matmul(y, w3)
+    y = F.gelu(y)
+    y = torch.matmul(y, w4)
+    y = F.layer_norm(y, y.shape[-1:])
+    return y

@@ -1,0 +1,44 @@
+# Python Bytecode & Caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Virtual Environments
+venv/
+env/
+ENV/
+.venv/
+
+# IDE & Editor Configs
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Temporary Files & Artifacts
+*.log
+scratch/
+outputs/
+.cache/
+
+# Runtime state (probe results, tuning cache, experiment DB) — machine-specific
+cache/
+data/
+reports/
+backups/
+*.sqlite3
+fable.db*
+
+# Build artifacts & dependencies
+node_modules/
+/build/
+/dist/
+*.egg-info/
+.pytest_cache/
+*.zip
+*.whl
+*.sha256
+Capstone_Submission/
+sync_opt*.json
+hist_tmp.json

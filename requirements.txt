@@ -1,0 +1,15 @@
+# Full research environment: GPU execution plus the local model assistant.
+#
+# History-only machines (analysis, research, impact, archives, doctor):
+#   pip install -e .
+# NVIDIA GPU execution without the model assistant:
+#   pip install -e ".[gpu]"
+#
+# No exact pins are recorded here; the versions FABLE was tested against are
+# listed in docs/RELEASE_NOTES_v3.md and printed by `fable doctor`.
+torch>=2.0
+triton>=3.0
+transformers>=4.40
+fastapi>=0.100
+uvicorn>=0.20
+pydantic>=2.0

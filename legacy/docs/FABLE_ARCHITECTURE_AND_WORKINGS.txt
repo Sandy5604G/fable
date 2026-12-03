@@ -1,0 +1,475 @@
+====================================================================================================
+               ⚡ FABLE: COMPLETE ARCHITECTURE, FILE WORKINGS & CORE LOGIC GUIDE ⚡
+====================================================================================================
+Author / System: FABLE Autonomous LLM Acceleration Framework
+Hardware Context: NVIDIA GeForce RTX 2050 GPU (4GB VRAM, CUDA 12.2) / CPU Fallback
+Date: August 2026
+
+----------------------------------------------------------------------------------------------------
+TABLE OF CONTENTS:
+----------------------------------------------------------------------------------------------------
+1. EXECUTIVE OVERVIEW: THE FABLE MISSION & THE MEMORY WALL
+2. THE UNIFIED SCENARIO: "THE GRAND HIGH-THROUGHPUT GOURMET RESTAURANT"
+3. COMPREHENSIVE TERMINOLOGY DECODER (ALL CORE TERMS VIA THE RESTAURANT SCENARIO)
+4. FILE-BY-FILE & FUNCTION-BY-FUNCTION COMPLETE TECHNICAL BREAKDOWN
+   - 4.1 fable_final_complete.py (Autonomous GPU Kernel Optimization Engine)
+   - 4.2 llama_kernel.py (Fused SwiGLU / GELU Llama Kernel)
+   - 4.3 chat_with_fable.py (Real LLM Interactive Terminal Chatbot)
+   - 4.4 server.py (FastAPI Real-Time Web Server & Microservice)
+   - 4.5 test_llm_with_fable.py (Multi-Scale Benchmark & Correctness Suite)
+   - 4.6 interactive_fable.py (Dynamic Dimension Profiler CLI)
+   - 4.7 fable/utils/preprocess.py (Tiling & Sequence Preprocessing Pipeline)
+   - 4.8 fable/integration/vllm_integration.py (vLLM Custom Kernel Adapter)
+   - 4.9 fable/dashboard/static/ (Web Dashboard UI: index.html, style.css, app.js)
+   - 4.10 COMPLEX PYTORCH MODEL.md (Complex Transformer Architectures)
+5. END-TO-END SYSTEM EXECUTION LIFECYCLE (THE SCENARIO IN FULL ACTION)
+6. MASTER COMMAND REFERENCE (GPU & CPU EXECUTION MODES)
+
+====================================================================================================
+1. EXECUTIVE OVERVIEW: THE FABLE MISSION & THE MEMORY WALL
+====================================================================================================
+Modern Large Language Models (LLMs like Llama-3, Qwen-2.5, DeepSeek, Mistral) spend up to 70-80% 
+of their forward pass time waiting for data to travel across the memory bus between the GPU's 
+global Video RAM (VRAM) and the computational cores. 
+
+Standard PyTorch executes neural network layers in an "unfused" manner: each mathematical step 
+(Matrix Multiplication, Bias Add, GELU/SwiGLU Activation, Multiplication, Down Projection) is 
+launched as an isolated GPU kernel. Each kernel must read huge tensor inputs from slow VRAM, 
+calculate intermediate outputs, and write those intermediate tensors back to VRAM, only for the 
+very next kernel to immediately read them back again.
+
+FABLE solves this "Memory Wall" problem by autonomously compiling multi-step PyTorch subgraphs into 
+unified, single-pass NVIDIA Triton GPU kernels. By keeping data in ultra-fast on-chip SRAM cache 
+throughout the entire transformation sequence, FABLE eliminates gigabytes of intermediate VRAM 
+memory traffic, achieving 2x to 6.5x speedups and drastic latency reductions.
+
+====================================================================================================
+2. THE UNIFIED SCENARIO: "THE GRAND HIGH-THROUGHPUT GOURMET RESTAURANT"
+====================================================================================================
+To understand every file, function, and deep engineering term in FABLE, imagine an ultra-busy, 
+high-tech gourmet restaurant called "BISTRO DE TRANSFORMER":
+
+* THE DINING ROOM (User Prompt / REST Client):
+  Customers walk in and place food orders of varying lengths. A customer saying "Hello" is a short 
+  order (few tokens). A customer ordering a 10-course degustation feast is a long context prompt 
+  (thousands of tokens).
+
+* THE CENTRAL WAREHOUSE (Host System RAM / CPU DRAM):
+  Located across town. Storing ingredients here is cheap and spacious, but driving a delivery truck 
+  to get ingredients takes ages (CPU-to-GPU PCIe bus transfer).
+
+* THE RESTAURANT'S COLD ROOM REFRIGERATOR (GPU Global VRAM):
+  Located inside the kitchen (4GB capacity on RTX 2050). It holds all the heavy raw ingredients, 
+  pre-sliced vegetables, and frozen stock (Model weights: W1, W2, W3, and input batches). 
+  It is much closer than the warehouse across town, BUT walking back and forth between the cooking 
+  station and the cold room door takes significant physical walking time (Memory Bandwidth).
+
+* THE MASTER CHEF'S CUTTING BOARD & HANDS (On-Chip GPU SRAM Cache & Registers):
+  The cutting board right in front of the chef's knife. It is tiny (only holds a few bowls at a 
+  time), but reaching for an item on the cutting board takes zero walking time (nanosecond speeds)!
+
+* TRADITIONAL COOKING (Standard Unfused PyTorch):
+  1. Chef grabs raw steak from the Cold Room (VRAM Read), trims it (MatMul W1), puts the trimmed 
+     steak in a bowl, walks across the kitchen, and puts it in the Cold Room (VRAM Write).
+  2. Chef walks back to the Cold Room (VRAM Read), grabs spices (MatMul W2), walks back to the 
+     Cold Room to store seasoned spice (VRAM Write).
+  3. Chef walks back to the Cold Room (VRAM Read), mixes the steak and spice with a torch (GELU/SwiGLU), 
+     puts it in another bowl, walks back to the Cold Room (VRAM Write).
+  4. Chef walks to the Cold Room AGAIN (VRAM Read), puts it on a serving plate (MatMul W3), and 
+     delivers it (VRAM Write).
+  -> CONSEQUENCE: The chef spent 85% of their shift walking across the floor to open and close the 
+     refrigerator doors! The kitchen floor is crowded, orders take forever (High Latency).
+
+* FABLE'S ROBOTIC MASTER CHEF (Fused Triton JIT Kernel):
+  The FABLE chef walks to the Cold Room ONCE, brings all necessary ingredients to the cutting board 
+  (SRAM), and performs trimming (W1), saucing (W2), torching (GELU), combining (Gate * Up), and 
+  plating (W3) in ONE continuous motion directly on the cutting board before putting the finished 
+  dish on the serving counter!
+  -> CONSEQUENCE: Zero intermediate trips to the fridge! The food is cooked 6x faster, the kitchen 
+     is calm, and massive energy is saved.
+
+====================================================================================================
+3. COMPREHENSIVE TERMINOLOGY DECODER (ALL CORE TERMS VIA THE RESTAURANT SCENARIO)
+====================================================================================================
+
+1. DRAM (Host System RAM):
+   - Restaurant Analogy: The supplier warehouse across town.
+   - Meaning: CPU host memory where your Python script initially allocates data before moving it 
+     to the GPU via PCIe bus.
+
+2. VRAM (Global Video RAM - High Bandwidth Memory):
+   - Restaurant Analogy: The kitchen's walk-in Cold Room.
+   - Meaning: Dedicated GPU memory (4GB on RTX 2050). Fast compared to system RAM, but far slower 
+     than on-chip cache. Moving tensors in/out of VRAM is the primary bottleneck in deep learning.
+
+3. SRAM (Static RAM / Shared Memory / GPU L1 Cache & Registers):
+   - Restaurant Analogy: The physical chopping board directly under the chef's fingertips.
+   - Meaning: Ultra-low-latency on-chip memory directly adjacent to GPU Streaming Multiprocessors 
+     (SMs). Triton kernels load data into SRAM to perform thousands of arithmetic ops per microsecond.
+
+4. Kernel Fusion:
+   - Restaurant Analogy: Combining cutting, marinating, torching, and plating into one single continuous 
+     step on the cutting board without putting the half-made food into the fridge between each step.
+   - Meaning: Merging multiple separate GPU operations into a single compiled CUDA/Triton function 
+     to avoid saving intermediate tensors to VRAM.
+
+5. MatMul (Matrix Multiplication):
+   - Restaurant Analogy: Mass-chopping and blending ingredients according to a strict recipe ratio.
+   - Meaning: Multiplying an input tensor X of shape (M, K) by a weight matrix W of shape (K, N) to 
+     produce an output (M, N). The core mathematical operation of all transformer neural networks.
+
+6. Dimensions M, K, N:
+   - M (Sequence Length / Batch Size): Number of customer orders or words in the prompt.
+   - K (Input Feature Dimension): Number of ingredients in the raw dish (e.g., 1024 or 4096).
+   - N (Hidden / Output Dimension): Number of refined flavors in the expanded recipe (e.g., 2048 or 14336).
+
+7. Non-Linear Activations (GELU, SwiGLU, SiLU):
+   - Restaurant Analogy: Torching, caramelizing, or emulsifying a sauce to transform its texture.
+   - Meaning: Mathematical functions applied element-wise to tensor values. SwiGLU / GELU allow the 
+     neural network to learn complex non-linear patterns.
+
+8. Softmax:
+   - Restaurant Analogy: Tasting 10 different seasoning options and converting their flavor scores 
+     into exact percentage weights that add up to 100%.
+   - Meaning: Normalization function that converts raw numerical logits into a valid probability 
+     distribution where all elements sum to 1.0.
+
+9. Multi-Head Self-Attention (Q, K, V):
+   - Restaurant Analogy: The Head Chef looking across all 50 table tickets at once:
+     * Query (Q): "What dish is Table 5 waiting for?"
+     * Key (K): "What ingredients does Table 1, 2, 3, 4, 5 currently have ready?"
+     * Value (V): "The actual flavor contents of those dishes."
+     * Scaled Dot-Product: Comparing Q with all Ks to figure out which other tables share relevant 
+       side dishes, weighting them with Softmax, and blending the resulting Values.
+   - Meaning: Mechanism allowing every token in a sentence to look at and extract context from every 
+     other token in the sequence.
+
+10. Normalization (LayerNorm & RMSNorm):
+    - Restaurant Analogy: A quality-control scale that standardizes plate portions so no dish is 
+      overpoweringly salty or completely bland before serving.
+    - Meaning: Scales tensor activations to have zero mean and unit variance (LayerNorm) or root-mean-square 
+      magnitude (RMSNorm) to stabilize deep network training and inference.
+
+11. Residual / Skip Connections (x = residual + out):
+    - Restaurant Analogy: Keeping a bowl of the pure original broth and blending it back into the 
+      spiced stew at the end so the core fundamental flavor is never lost.
+    - Meaning: Adding the input of a layer directly to its output to prevent vanishing gradients and 
+      preserve foundational feature representations.
+
+12. Tiling & Block Sizes (BLOCK_SIZE_M, BLOCK_SIZE_N, BLOCK_SIZE_K):
+    - Restaurant Analogy: The chef cannot fit 10,000 steaks on one cutting board. So the kitchen 
+      divides the order into standard trays of 64 or 128 steaks at a time.
+    - Meaning: Breaking massive 2D matrices into smaller tiles (e.g., 64x64) that fit perfectly inside 
+      the GPU's limited SRAM cache.
+
+13. Triton Grid & Program IDs (pid_m, pid_n, tl.cdiv):
+    - Restaurant Analogy: Assigning Station Cook #1 to Tray (0,0), Station Cook #2 to Tray (0,1), etc.
+    - Meaning: Triton launches a 2D/3D grid of parallel GPU thread blocks. `pid_m` and `pid_n` tell each 
+      thread block which matrix tile it is responsible for calculating.
+
+14. Sequence Padding (pad_sequence_length):
+    - Restaurant Analogy: If an order has 53 items, the prep station puts 11 empty placeholder cups 
+      to make a clean 64-item tray so the industrial dishwashing/cooking rack runs without jamming.
+    - Meaning: Padding input sequence lengths up to the nearest multiple of 64 for optimal GPU hardware 
+      memory alignment and Triton tile boundary matching.
+
+15. AST (Abstract Syntax Tree) Parsing:
+    - Restaurant Analogy: The Head Chef reading a handwritten recipe card, breaking it down into a 
+      grammatical tree of ingredients, actions, and timings.
+    - Meaning: Python's `ast` module inspects raw Python function source code, identifying every tensor 
+      operation (`torch.matmul`, `F.gelu`, `F.softmax`) to auto-generate a fused replacement.
+
+16. Triton JIT (Just-In-Time) Compilation:
+    - Restaurant Analogy: Writing a custom robotic arm motion script on the fly the moment a new 
+      dish is ordered, compiling it into machine code right inside the kitchen.
+    - Meaning: Triton compiles high-level Python/Triton code into bare-metal GPU PTX / SASS assembly 
+      during runtime.
+
+17. CUDA Synchronization (torch.cuda.synchronize()):
+    - Restaurant Analogy: The kitchen manager ringing a bell and waiting until every single cook has 
+      put their knives down before stopping the benchmark stopwatch.
+    - Meaning: GPU execution is asynchronous. `torch.cuda.synchronize()` forces the CPU to wait until 
+      all queued GPU kernels finish execution, ensuring 100% accurate performance timing.
+
+18. Latency vs Throughput (TPS):
+    - Latency (ms): The time it takes to prepare a single dish from order to table.
+    - Throughput (Tokens per Second - TPS): Total number of dishes leaving the kitchen per second.
+
+19. VRAM Traffic Formula (2 * M * N * 4 bytes):
+    - Restaurant Analogy: Calculating how many kilograms of food were saved from being wheeled back 
+      and forth to the walk-in fridge.
+    - Meaning: In an unfused MLP, Gate (M x N) and Up (M x N) tensors are written to VRAM (Float32 = 4 bytes) 
+      and read back. Eliminating these 2 intermediate tensors saves `2 * M * N * 4` bytes per layer pass!
+
+====================================================================================================
+4. FILE-BY-FILE & FUNCTION-BY-FUNCTION COMPLETE TECHNICAL BREAKDOWN
+====================================================================================================
+
+----------------------------------------------------------------------------------------------------
+4.1 fable_final_complete.py — Autonomous GPU Kernel Optimization Engine
+----------------------------------------------------------------------------------------------------
+Role in Restaurant: The Master Industrial Engineer who inspects recipes, designs custom robotic 
+cooking routines, benchmarks them, tests flavor correctness, and saves the blueprint file.
+
+Key Functions:
+1. `matmul_kernel(a_ptr, b_ptr, c_ptr, M, N, K, BLOCK_SIZE_M, BLOCK_SIZE_N, BLOCK_SIZE_K)`:
+   - What it does: JIT-compiled Triton GPU kernel. Allocates an accumulator in SRAM, loops through 
+     matrix K in chunks of `BLOCK_SIZE_K`, loads tiles of A and B using pointer offsets, performs 
+     hardware tensor dot product `tl.dot(a, b)`, and writes result to C.
+   - Scenario: The chef's robotic arm loading 64-item trays of meat and seasoning onto the cutting board, 
+     multiplying them, and placing the output on the line.
+
+2. `get_tensor_shape(param_name, M, N, K)`:
+   - What it does: Analyzes parameter variable names (e.g. `x`, `w1`, `w2`, `q`, `k`, `v`) and maps 
+     them to valid 2D tensor dimensions ((M, K), (K, N), (N, M), etc.).
+   - Scenario: Looking at a recipe label ("steak", "spice jar 1") and knowing what bowl size to pull.
+
+3. `generate_random_args(func, M, N, K, device='cuda')`:
+   - What it does: Uses Python's `inspect.signature` to dynamically create random input PyTorch tensors 
+     matching whatever arguments the target function expects.
+   - Scenario: Automatically preparing sample dummy ingredients to test a newly invented recipe.
+
+4. `extract_functions(code_or_file)`:
+   - What it does: Parses code or files using Python AST, compiles them in an isolated temporary module, 
+     and extracts callable functions for optimization.
+   - Scenario: Reading handwritten recipe cards and translating them into standard kitchen procedures.
+
+5. `benchmark_function(func, args, warmup=10, runs=50)`:
+   - What it does: Runs a warmup loop to populate GPU instruction caches, synchronizes CUDA, starts 
+     `time.perf_counter()`, executes `runs` iterations, synchronizes again, and returns average latency in ms.
+   - Scenario: Running a stopwatch test 50 times with a 10-dish warmup to measure exact cooking speed.
+
+6. `generate_optimized_kernel_code(function_name, operations, speedup, original_code, filename)`:
+   - What it does: Generates a complete, ready-to-use standalone Python file containing the fused Triton 
+     kernel, documentation, grid calculation, and import helper.
+   - Scenario: Printing out a laminated instruction manual for the new high-speed cooking method.
+
+7. `save_kernel_file(filename, kernel_code)`:
+   - What it does: Safely writes the generated Python kernel script to disk.
+   - Scenario: Storing the new recipe manual in the kitchen's master binder.
+
+8. `main()`:
+   - What it does: Command-line interface handling `--interactive` (type code), `--file` (load file), 
+     `--quick` (fast test), `--size` (matrix size M), and `--runs` (iteration count).
+
+----------------------------------------------------------------------------------------------------
+4.2 llama_kernel.py — Fused SwiGLU / GELU Llama Kernel Module
+----------------------------------------------------------------------------------------------------
+Role in Restaurant: The dedicated, ready-to-cook station for Llama/Qwen Feed-Forward Networks.
+
+Key Functions:
+1. `forward_llama_fused_kernel(x, w1, w2, w3)`:
+   - What it does: Executes Gate projection (x * w1), Up projection (x * w2), GELU activation on Gate, 
+     element-wise multiplication ((GELU(Gate) * Up)), and Down projection (* w3).
+   - Scenario: A specialized 4-in-1 cooking station that takes raw dough, injects filling, heats it, 
+     and bakes it in one continuous chamber.
+
+----------------------------------------------------------------------------------------------------
+4.3 chat_with_fable.py — Real LLM Interactive Terminal Chatbot
+----------------------------------------------------------------------------------------------------
+Role in Restaurant: The Front-of-House Dining Room where real customers speak to the assistant, 
+and the kitchen serves real multi-word responses while displaying live speed telemetry.
+
+Key Functions:
+1. `standard_llama_mlp(x, w1, w2, w3)`:
+   - What it does: The unfused standard PyTorch baseline used for side-by-side benchmark comparison.
+2. `main()`:
+   - What it does: Loads `Qwen/Qwen2.5-0.5B-Instruct` model and tokenizer onto GPU VRAM. In an interactive 
+     loop, receives user chat prompts, runs autoregressive text generation (up to 512 tokens), measures 
+     token generation speed (TPS), runs comparative PyTorch vs FABLE latency tests, and calculates VRAM 
+     memory traffic savings in Megabytes per turn.
+
+----------------------------------------------------------------------------------------------------
+4.4 server.py — FastAPI Real-Time Web Server & Microservice
+----------------------------------------------------------------------------------------------------
+Role in Restaurant: The Online Ordering Website and Kitchen Display System (KDS) providing an API 
+for web orders and real-time dashboard telemetry.
+
+Key Functions & Endpoints:
+1. `get_llm()`:
+   - What it does: Lazy-loads the Qwen LLM model into GPU memory only when the first chat request arrives.
+   - Scenario: Lighting the pizza oven only when the first pizza order is placed.
+2. `GET /api/status`:
+   - What it does: Returns JSON health check: online status, active device (RTX 2050 GPU vs CPU), 
+     and kernel availability.
+3. `POST /predict (InferenceRequest)`:
+   - What it does: Accepts custom `batch_size`, `seq_len`, `in_dim`, `hidden_dim`, executes the FABLE 
+     kernel, and returns execution latency (ms) and output tensor shape.
+4. `POST /chat (ChatRequest)`:
+   - What it does: Handles user text queries, generates real AI responses, benchmarks PyTorch vs FABLE, 
+     and returns speedup ratio and total VRAM saved.
+5. Static Mounting (`app.mount("/", StaticFiles...)`):
+   - What it does: Serves the HTML, CSS, and JS web dashboard at `http://localhost:8000`.
+
+----------------------------------------------------------------------------------------------------
+4.5 test_llm_with_fable.py — Multi-Scale Benchmark & Correctness Suite
+----------------------------------------------------------------------------------------------------
+Role in Restaurant: The Health & Quality Inspector who tests small, medium, and banquet-sized orders, 
+confirming the food tastes 100% identical while measuring exact speed gains.
+
+Key Functions:
+1. `run_performance_benchmark()`:
+   - What it does: Tests 3 matrix tiers:
+     * Small: M=256, N=1024, K=1024 (Short prompt)
+     * Medium: M=1024, N=2048, K=2048 (Medium context)
+     * Large: M=2048, N=4096, K=4096 (Long document context)
+     Verifies numerical error diff (`diff == 0.000000e+00`) and displays formatted latency tables.
+
+----------------------------------------------------------------------------------------------------
+4.6 interactive_fable.py — Dynamic Dimension Profiler CLI
+----------------------------------------------------------------------------------------------------
+Role in Restaurant: The Custom Order Terminal allowing the chef to experiment with odd batch sizes.
+
+Key Functions:
+1. `main()`:
+   - What it does: Interactively prompts the user for Sequence Length (M), Input Dim (K), and Hidden Dim (N), 
+     allocates tensors directly on CUDA, and executes comparative benchmarks with instant terminal feedback.
+
+----------------------------------------------------------------------------------------------------
+4.7 fable/utils/preprocess.py — Tiling & Sequence Preprocessing Pipeline
+----------------------------------------------------------------------------------------------------
+Role in Restaurant: The Ingredient Prep Station that slices vegetables into uniform batches.
+
+Key Functions:
+1. `pad_sequence_length(seq_len)`:
+   - What it does: Rounds sequence length M up to the nearest multiple of 64 tokens.
+2. `prepare_input_tensor(prompt_tokens, device)`:
+   - What it does: Formats token sequences into padded 2D PyTorch tensors with padding metadata.
+3. `format_chat_prompt(user_prompt, system_prompt)`:
+   - What it does: Wraps raw text into standard `System: ... \n User: ... \n Assistant:` formatting.
+
+----------------------------------------------------------------------------------------------------
+4.8 fable/integration/vllm_integration.py — vLLM Custom Kernel Adapter
+----------------------------------------------------------------------------------------------------
+Role in Restaurant: The Franchise Expansion Kit that plugs FABLE's high-speed cooking routines 
+into global commercial restaurant chains (vLLM production inference engines).
+
+Key Functions:
+1. `load_kernel_from_file(filename)`:
+   - What it does: Uses `importlib.util` to dynamically inspect and load compiled `.py` kernel modules.
+2. `test_kernel_correctness(kernel, M, N, K)`:
+   - What it does: Runs reference PyTorch against the custom kernel and asserts max absolute diff < 1e-3.
+3. `benchmark_kernel(kernel, M, N, K, runs)`:
+   - What it does: Measures raw GPU execution time over 100 synchronized runs.
+4. `integrate_with_vllm(kernel_name)`:
+   - What it does: Outputs step-by-step instructions to replace standard vLLM MLP layers with FABLE kernels.
+
+----------------------------------------------------------------------------------------------------
+4.9 fable/dashboard/static/ (Web Dashboard UI: index.html, style.css, app.js)
+----------------------------------------------------------------------------------------------------
+Role in Restaurant: The Customer-Facing Touchscreen Kiosk and Telemetry Screen.
+
+Key Components:
+1. `index.html`: Modern HTML5 structure featuring Cyberpunk Glassmorphism layout, real-time matrix sliders, 
+   benchmark metric cards, and a live AI chat pane.
+2. `style.css`: Premium dark mode stylesheet with glowing neon cyan/violet accents, fluid responsive grids, 
+   and smooth micro-animations.
+3. `app.js`: Client-side JavaScript connecting UI sliders to `POST /predict` and chat inputs to `POST /chat`.
+
+----------------------------------------------------------------------------------------------------
+4.10 COMPLEX PYTORCH MODEL.md — Complex Transformer Architectures
+----------------------------------------------------------------------------------------------------
+Role in Restaurant: The Master Recipe Book containing 5 intricate multi-layer banquet menus.
+
+Key Classes & Functions:
+1. `ComplexTransformerBlock(nn.Module)`:
+   - Complete Transformer Block: Input LayerNorm -> Multi-Head Self-Attention (Q, K, V matmuls + Softmax 
+     + Dropout + Output Proj) -> Residual Connection 1 -> Post-Attention LayerNorm -> SwiGLU MLP 
+     (Gate + Up + GeLU + Down) -> Residual Connection 2.
+2. `DeepMLP(nn.Module)`:
+   - 12-layer deep stack of linear Matrix Multiplications interleaved with GELU activations.
+3. `MixedOperationsModel(nn.Module)`:
+   - Complex hybrid layer featuring MatMul, GELU, Softmax, MatMul, and LayerNorm.
+4. `DenseMultiHeadAttention(nn.Module)`:
+   - 8 consecutive stacked Multi-Head Attention blocks for heavy memory bandwidth stress-testing.
+5. `CompleteModel(nn.Module)`:
+   - End-to-end network featuring Word Embeddings, 4 Transformer blocks, Final LayerNorm, and Softmax.
+6. `forward`, `forward_complex`, `forward_massive`:
+   - Standalone functions designed specifically for FABLE AST ingestion and autonomous Triton kernel generation.
+
+====================================================================================================
+5. END-TO-END SYSTEM EXECUTION LIFECYCLE (THE SCENARIO IN FULL ACTION)
+====================================================================================================
+When a user sends a query like "Explain quantum mechanics" into FABLE:
+
+1. DINING ROOM ORDER INGESTION (Preprocessing):
+   The user prompt arrives at `server.py` or `chat_with_fable.py`. `PreprocessPipeline` tokenizes 
+   the string into 6 tokens and pads it to 64 tokens ($M=64$) to align with GPU Triton tiles.
+
+2. RECIPE INSPECTION & AUTO-COMPILATION:
+   If running `fable_final_complete.py`, the AST analyzer inspects the model's forward pass, identifies 
+   the MatMul + GELU + MatMul chain, and generates the Triton fused kernel.
+
+3. SITTING AT THE CHEF'S CUTTING BOARD (GPU SRAM Execution):
+   The GPU launches the Triton kernel grid (`cdiv(M, BLOCK_SIZE)`). Tensors are pulled into on-chip 
+   SRAM. All matrix projections, GELU activations, and multiplications execute in one continuous pass.
+
+4. DELIVERING THE DISH (Real-Time Telemetry):
+   The output tensor is passed to the next layer. `server.py` computes:
+   - PyTorch baseline time (e.g. 1.25 ms)
+   - FABLE fused time (e.g. 0.28 ms) -> 4.46x speedup!
+   - VRAM traffic eliminated -> 200 MB saved on that single layer pass!
+   The response streams word-by-word to the terminal or web dashboard.
+
+====================================================================================================
+6. MASTER COMMAND REFERENCE (GPU & CPU EXECUTION MODES)
+====================================================================================================
+
+* Environment Activation:
+  cd /mnt/bigdrive/projects/fable
+  source venv/bin/activate
+
+----------------------------------------------------------------------------------------------------
+1. Autonomous Kernel Optimization Engine (fable_final_complete.py):
+----------------------------------------------------------------------------------------------------
+- Quick Benchmark (GPU):
+  python fable_final_complete.py --quick --size 1024 --runs 50
+- Quick Benchmark (CPU Fallback):
+  CUDA_VISIBLE_DEVICES="" python fable_final_complete.py --quick --size 1024 --runs 50
+- Interactive Code Input (GPU):
+  python fable_final_complete.py --interactive --size 1024 --runs 50
+- File Ingestion Mode (GPU):
+  python fable_final_complete.py --file my_model.py --size 1024 --runs 50
+
+----------------------------------------------------------------------------------------------------
+2. Real LLM Chatbot (chat_with_fable.py):
+----------------------------------------------------------------------------------------------------
+- Run on GPU (RTX 2050 CUDA):
+  python chat_with_fable.py
+- Run on CPU:
+  CUDA_VISIBLE_DEVICES="" python chat_with_fable.py
+
+----------------------------------------------------------------------------------------------------
+3. FastAPI Server & Web Dashboard (server.py):
+----------------------------------------------------------------------------------------------------
+- Start Server (GPU Accelerated):
+  python server.py
+  (Access at: http://localhost:8000)
+- Start Server (CPU Mode):
+  CUDA_VISIBLE_DEVICES="" python server.py
+
+----------------------------------------------------------------------------------------------------
+4. Accuracy & Multi-Scale Benchmark (test_llm_with_fable.py):
+----------------------------------------------------------------------------------------------------
+- Run on GPU:
+  python test_llm_with_fable.py
+- Run on CPU:
+  CUDA_VISIBLE_DEVICES="" python test_llm_with_fable.py
+
+----------------------------------------------------------------------------------------------------
+5. Interactive Dimension Profiler (interactive_fable.py):
+----------------------------------------------------------------------------------------------------
+- Run on GPU:
+  python interactive_fable.py
+- Run on CPU:
+  CUDA_VISIBLE_DEVICES="" python interactive_fable.py
+
+----------------------------------------------------------------------------------------------------
+6. Modular CLI Framework (fable.cli):
+----------------------------------------------------------------------------------------------------
+- Show help:
+  python -m fable.cli --help
+
+====================================================================================================
+                                      END OF DOCUMENTATION
+====================================================================================================

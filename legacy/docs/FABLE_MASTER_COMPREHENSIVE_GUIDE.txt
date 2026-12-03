@@ -1,0 +1,12 @@
+========================================================================================================================
+⚡ FABLE: FAST AUTONOMOUS BLOCK-LEVEL EXECUTION FOR LLMs
+MASTER ARCHITECTURAL GUIDE, KERNEL FUSION MATHEMATICS, COMPLETE FLOWCHART & EXHAUSTIVE TERMINOLOGY ENCYCLOPEDIA
+========================================================================================================================
+Author / System: FABLE Autonomous LLM Acceleration Framework
+Target Domain: NVIDIA Triton GPU Kernel JIT Compilation & SwiGLU / Attention Subgraph Fusion
+Hardware Context: NVIDIA GeForce RTX 2050 (4GB VRAM, CUDA 12.2) / Universal CPU Fallback
+Location: /home/sandeep/projects/fable and /home/sandeep/Downloads
+Date: August 2026
+
+[See full text in file:///home/sandeep/Downloads/FABLE_MASTER_COMPREHENSIVE_GUIDE.txt]
+========================================================================================================================

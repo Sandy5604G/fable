@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FABLE AI — Accelerated LLM Kernel Dashboard & Chat</title>
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="brand">
+                <div class="logo-icon">
+                    <i class="fa-solid fa-bolt-lightning"></i>
+                </div>
+                <div class="brand-text">
+                    <h2>FABLE<span>.AI</span></h2>
+                    <span class="badge">Triton Fused Kernels</span>
+                </div>
+            </div>
+
+            <nav class="nav-menu">
+                <button class="nav-btn active" data-tab="chat-tab">
+                    <i class="fa-solid fa-comments"></i>
+                    <span>LLM Chat Assistant</span>
+                </button>
+                <button class="nav-btn" data-tab="benchmark-tab">
+                    <i class="fa-solid fa-chart-line"></i>
+                    <span>Kernel Performance</span>
+                </button>
+                <button class="nav-btn" data-tab="arch-tab">
+                    <i class="fa-solid fa-microchip"></i>
+                    <span>Architecture & Memory</span>
+                </button>
+            </nav>
+
+            <div class="system-status-card">
+                <div class="status-header">
+                    <span class="status-dot online"></span>
+                    <span class="status-title">Engine Active</span>
+                </div>
+                <div class="status-details">
+                    <div class="status-item">
+                        <span>Kernel:</span>
+                        <strong>Llama-3.1 Fused</strong>
+                    </div>
+                    <div class="status-item">
+                        <span>Backend:</span>
+                        <strong id="device-label">PyTorch + Triton</strong>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <!-- TAB 1: AI CHAT INTERFACE -->
+            <section id="chat-tab" class="tab-content active">
+                <header class="top-bar">
+                    <div class="title-wrap">
+                        <h1>Accelerated LLM Chat</h1>
+                        <p>Powered by FABLE Fused Triton Operations & PyTorch</p>
+                    </div>
+                    <div class="top-actions">
+                        <span class="speedup-chip"><i class="fa-solid fa-rocket"></i> Up to 5x Faster</span>
+                    </div>
+                </header>
+
+                <div class="chat-container">
+                    <div class="chat-messages" id="chat-messages">
+                        <!-- Welcome Message -->
+                        <div class="message system-msg">
+                            <div class="avatar"><i class="fa-solid fa-robot"></i></div>
+                            <div class="msg-bubble">
+                                <h3>Welcome to FABLE Accelerated LLM Assistant! 👋</h3>
+                                <p>Ask any question, request code, or explore capstone projects. FABLE fuses matrix multiplication and SwiGLU activations to eliminate VRAM memory bandwidth bottlenecks in real-time.</p>
+                                <div class="prompt-chips">
+                                    <button class="chip-btn" onclick="sendQuickPrompt('Give me 5 AI capstone project ideas')">💡 5 Capstone Projects</button>
+                                    <button class="chip-btn" onclick="sendQuickPrompt('Write a Python function for Quicksort algorithm')">🐍 Python Quicksort Code</button>
+                                    <button class="chip-btn" onclick="sendQuickPrompt('Explain quantum computing in simple terms')">⚛️ Quantum Computing</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Input Bar -->
+                    <div class="chat-input-area">
+                        <form id="chat-form" onsubmit="handleChatSubmit(event)">
+                            <div class="input-wrapper">
+                                <input type="text" id="user-input" placeholder="Type your query or prompt here..." autocomplete="off">
+                                <button type="submit" id="send-btn">
+                                    <i class="fa-solid fa-paper-plane"></i>
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 2: KERNEL BENCHMARK DASHBOARD -->
+            <section id="benchmark-tab" class="tab-content">
+                <header class="top-bar">
+                    <div class="title-wrap">
+                        <h1>Real-Time Kernel Benchmarking</h1>
+                        <p>Compare Standard PyTorch Gating vs FABLE Fused Triton Kernel</p>
+                    </div>
+                </header>
+
+                <div class="dashboard-grid">
+                    <!-- Configurator Card -->
+                    <div class="card config-card">
+                        <h3><i class="fa-solid fa-sliders"></i> Matrix Dimensions Configurator</h3>
+                        <div class="control-group">
+                            <label>Sequence Length / Tokens (M): <span id="m-val">512</span></label>
+                            <input type="range" id="m-slider" min="64" max="4096" step="64" value="512" oninput="updateConfigValues()">
+                        </div>
+                        <div class="control-group">
+                            <label>Input Dimension (K): <span id="k-val">1024</span></label>
+                            <input type="range" id="k-slider" min="256" max="4096" step="256" value="1024" oninput="updateConfigValues()">
+                        </div>
+                        <div class="control-group">
+                            <label>Hidden / FFN Dimension (N): <span id="n-val">2048</span></label>
+                            <input type="range" id="n-slider" min="512" max="14336" step="512" value="2048" oninput="updateConfigValues()">
+                        </div>
+                        <button class="action-btn" onclick="runBenchmarkTest()">
+                            <i class="fa-solid fa-play"></i> Run Real-Time Benchmark
+                        </button>
+                    </div>
+
+                    <!-- Comparison Results -->
+                    <div class="card metrics-card">
+                        <h3><i class="fa-solid fa-gauge-high"></i> Latency Comparison</h3>
+                        <div class="metric-bars">
+                            <div class="bar-group">
+                                <div class="bar-label">
+                                    <span>Standard PyTorch Baseline</span>
+                                    <strong id="pt-latency">-- ms</strong>
+                                </div>
+                                <div class="bar-track">
+                                    <div class="bar-fill pytorch-bar" id="pt-bar" style="width: 80%;"></div>
+                                </div>
+                            </div>
+                            <div class="bar-group">
+                                <div class="bar-label">
+                                    <span>FABLE Fused Kernel</span>
+                                    <strong id="fable-latency">-- ms</strong>
+                                </div>
+                                <div class="bar-track">
+                                    <div class="bar-fill fable-bar" id="fable-bar" style="width: 50%;"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="stats-row">
+                            <div class="stat-box">
+                                <span class="stat-label">Measured Speedup</span>
+                                <span class="stat-value" id="speedup-val">1.27x</span>
+                            </div>
+                            <div class="stat-box">
+                                <span class="stat-label">Memory Traffic Avoided</span>
+                                <span class="stat-value" id="mem-saved-val">4.0 MB</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 3: ARCHITECTURE & FUSION DETAILS -->
+            <section id="arch-tab" class="tab-content">
+                <header class="top-bar">
+                    <div class="title-wrap">
+                        <h1>FABLE Fusion Architecture</h1>
+                        <p>Kernel fusion details for SwiGLU / GELU MLP Layer</p>
+                    </div>
+                </header>
+
+                <div class="arch-container">
+                    <div class="card">
+                        <h3><i class="fa-solid fa-diagram-project"></i> Operation Fusion Breakdown</h3>
+                        <div class="flow-diagram">
+                            <div class="flow-step unfused">
+                                <h4>Unfused PyTorch Baseline</h4>
+                                <ol>
+                                    <li><code>gate = torch.matmul(x, w1)</code> &rarr; Write to VRAM</li>
+                                    <li><code>up = torch.matmul(x, w2)</code> &rarr; Write to VRAM</li>
+                                    <li><code>gate = F.gelu(gate)</code> &rarr; Read & Write VRAM</li>
+                                    <li><code>out = torch.matmul(gate * up, w3)</code> &rarr; Read VRAM</li>
+                                </ol>
+                                <span class="tag warning">High Memory Traffic Bottleneck</span>
+                            </div>
+
+                            <div class="flow-arrow"><i class="fa-solid fa-arrow-right"></i></div>
+
+                            <div class="flow-step fused">
+                                <h4>FABLE Fused Triton Kernel</h4>
+                                <ol>
+                                    <li><code>matmul(x, w1) + GELU + matmul(gate * up, w3)</code></li>
+                                    <li>Execution happens inside <strong>GPU SRAM Cache</strong>!</li>
+                                    <li>Zero intermediate VRAM read/write cycles</li>
+                                </ol>
+                                <span class="tag success">SRAM Fused Acceleration</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
